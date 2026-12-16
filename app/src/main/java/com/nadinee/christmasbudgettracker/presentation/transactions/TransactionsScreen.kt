@@ -1,0 +1,291 @@
+package com.nadinee.christmasbudgettracker.presentation.transactions
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nadinee.christmasbudgettracker.domain.model.Expense
+import com.nadinee.christmasbudgettracker.domain.model.ExpenseCategory
+import com.nadinee.christmasbudgettracker.presentation.components.CategoryIconBox
+import com.nadinee.christmasbudgettracker.presentation.components.CurrencyFormatter
+import com.nadinee.christmasbudgettracker.presentation.components.DeleteExpenseDialog
+import com.nadinee.christmasbudgettracker.presentation.components.FestiveHeroCanvas
+import com.nadinee.christmasbudgettracker.ui.theme.Champagne
+import com.nadinee.christmasbudgettracker.ui.theme.ChampagneTint
+import com.nadinee.christmasbudgettracker.ui.theme.Cream
+import com.nadinee.christmasbudgettracker.ui.theme.DeepGreen
+import com.nadinee.christmasbudgettracker.ui.theme.FestiveCrimson
+import com.nadinee.christmasbudgettracker.ui.theme.ForestGreen
+import com.nadinee.christmasbudgettracker.ui.theme.OnSurfaceDark
+import com.nadinee.christmasbudgettracker.ui.theme.OnSurfaceVariant
+import com.nadinee.christmasbudgettracker.ui.theme.SoftGray
+import com.nadinee.christmasbudgettracker.ui.theme.SurfaceWhite
+
+@Composable
+fun TransactionsScreen(
+    viewModel: TransactionsViewModel,
+    onAddExpense: () -> Unit,
+    onEditExpense: (Long) -> Unit
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var pendingDelete by remember { mutableStateOf<Expense?>(null) }
+
+    pendingDelete?.let { target ->
+        DeleteExpenseDialog(
+            expenseTitle = target.title,
+            onDismiss = { pendingDelete = null },
+            onConfirm = {
+                viewModel.deleteExpense(target.id)
+                pendingDelete = null
+            }
+        )
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Cream),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Header
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
+                    .background(Brush.verticalGradient(listOf(ForestGreen, DeepGreen)))
+                    .border(
+                        width = 1.dp,
+                        color = Champagne.copy(alpha = 0.6f),
+                        shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
+                    )
+            ) {
+                FestiveHeroCanvas(
+                    modifier = Modifier.matchParentSize(),
+                    showBauble = false,
+                    showSnowflakeWatermark = false
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Transactions",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = Cream
+                        )
+                        Text(
+                            text = "${state.expenses.size} purchases · Newest first",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ChampagneTint
+                        )
+                    }
+
+                    Surface(
+                        onClick = onAddExpense,
+                        shape = CircleShape,
+                        color = FestiveCrimson,
+                        border = BorderStroke(1.dp, Champagne.copy(alpha = 0.5f)),
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = "Add Expense",
+                                tint = Color.White
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Category Filter Chips
+        item {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item {
+                    val selected = state.selectedCategory == null
+                    FilterChip(
+                        selected = selected,
+                        onClick = { viewModel.selectCategory(null) },
+                        label = { Text("All", style = MaterialTheme.typography.labelSmall) },
+                        shape = CircleShape,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = ForestGreen,
+                            selectedLabelColor = Color.White,
+                            containerColor = SurfaceWhite,
+                            labelColor = OnSurfaceVariant
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = SoftGray
+                        )
+                    )
+                }
+
+                items(ExpenseCategory.entries) { category ->
+                    val selected = state.selectedCategory == category
+                    FilterChip(
+                        selected = selected,
+                        onClick = { viewModel.selectCategory(category) },
+                        label = {
+                            Text(category.displayName, style = MaterialTheme.typography.labelSmall)
+                        },
+                        shape = CircleShape,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = ForestGreen,
+                            selectedLabelColor = Color.White,
+                            containerColor = SurfaceWhite,
+                            labelColor = OnSurfaceVariant
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = SoftGray
+                        )
+                    )
+                }
+            }
+        }
+
+        // Expense List
+        if (state.expenses.isEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                    border = BorderStroke(1.dp, SoftGray)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "No matching expenses",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = OnSurfaceDark
+                        )
+                        Text(
+                            text = "Tap + in the top right to add a holiday purchase.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = OnSurfaceVariant
+                        )
+                    }
+                }
+            }
+        } else {
+            items(state.expenses, key = { it.id }) { expense ->
+                Card(
+                    onClick = { onEditExpense(expense.id) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                    border = BorderStroke(1.dp, SoftGray)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            CategoryIconBox(category = expense.category)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = expense.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = OnSurfaceDark,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${expense.category.displayName} · ${CurrencyFormatter.formatShortDate(expense.dateMillis)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OnSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "-${CurrencyFormatter.formatCents(expense.amountCents, state.currency)}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = OnSurfaceDark
+                            )
+                            IconButton(onClick = { pendingDelete = expense }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    contentDescription = "Delete ${expense.title}",
+                                    tint = OnSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
