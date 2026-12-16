@@ -21,14 +21,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,6 +69,7 @@ import com.nadinee.christmasbudgettracker.ui.theme.FestiveCrimson
 import com.nadinee.christmasbudgettracker.ui.theme.ForestGreen
 import com.nadinee.christmasbudgettracker.ui.theme.OnSurfaceDark
 import com.nadinee.christmasbudgettracker.ui.theme.OnSurfaceVariant
+import com.nadinee.christmasbudgettracker.ui.theme.OutlineMuted
 import com.nadinee.christmasbudgettracker.ui.theme.SoftGray
 import com.nadinee.christmasbudgettracker.ui.theme.SurfaceWhite
 
@@ -69,6 +81,7 @@ fun TransactionsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<Expense?>(null) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
 
     pendingDelete?.let { target ->
         DeleteExpenseDialog(
@@ -120,8 +133,11 @@ fun TransactionsScreen(
                             style = MaterialTheme.typography.headlineLarge,
                             color = Cream
                         )
+                        val countLabel = if (state.expenses.size == 1) "purchase" else "purchases"
                         Text(
-                            text = "${state.expenses.size} purchases · Newest first",
+                            text = "${state.expenses.size} $countLabel · ${
+                                CurrencyFormatter.formatCents(state.filteredTotalCents, state.currency)
+                            } · ${state.sortOrder.fullLabel}",
                             style = MaterialTheme.typography.bodySmall,
                             color = ChampagneTint
                         )
@@ -139,6 +155,108 @@ fun TransactionsScreen(
                                 imageVector = Icons.Outlined.Add,
                                 contentDescription = "Add Expense",
                                 tint = Color.White
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Search + Sort Row
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = state.searchQuery,
+                    onValueChange = viewModel::onSearchQueryChange,
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = "Search purchases or notes...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = OutlineMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = null,
+                            tint = OnSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    trailingIcon = {
+                        if (state.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Clear search",
+                                    tint = OnSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = SurfaceWhite,
+                        unfocusedContainerColor = SurfaceWhite,
+                        focusedBorderColor = ForestGreen,
+                        unfocusedBorderColor = SoftGray
+                    ),
+                    modifier = Modifier.weight(1f)
+                )
+
+                Box {
+                    OutlinedButton(
+                        onClick = { sortMenuExpanded = true },
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, SoftGray),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = SurfaceWhite,
+                            contentColor = ForestGreen
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.SwapVert,
+                            contentDescription = "Sort expenses",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = state.sortOrder.shortLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = sortMenuExpanded,
+                        onDismissRequest = { sortMenuExpanded = false },
+                        containerColor = SurfaceWhite
+                    ) {
+                        ExpenseSortOrder.entries.forEach { order ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = order.fullLabel,
+                                        color = if (state.sortOrder == order) ForestGreen else OnSurfaceDark,
+                                        fontWeight = if (state.sortOrder == order) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                },
+                                onClick = {
+                                    viewModel.selectSortOrder(order)
+                                    sortMenuExpanded = false
+                                }
                             )
                         }
                     }
@@ -200,6 +318,7 @@ fun TransactionsScreen(
 
         // Expense List
         if (state.expenses.isEmpty()) {
+            val hasFilter = state.selectedCategory != null || state.searchQuery.isNotBlank()
             item {
                 Card(
                     modifier = Modifier
@@ -214,18 +333,38 @@ fun TransactionsScreen(
                             .fillMaxWidth()
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "No matching expenses",
+                            text = if (state.searchQuery.isNotBlank()) {
+                                "No results for \"${state.searchQuery.trim()}\""
+                            } else {
+                                "No matching expenses"
+                            },
                             style = MaterialTheme.typography.titleLarge,
                             color = OnSurfaceDark
                         )
                         Text(
-                            text = "Tap + in the top right to add a holiday purchase.",
+                            text = if (hasFilter) {
+                                "Try clearing your search or picking another category."
+                            } else {
+                                "Tap + in the top right to add a holiday purchase."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = OnSurfaceVariant
                         )
+                        if (hasFilter) {
+                            Button(
+                                onClick = { viewModel.clearFilters() },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ForestGreen,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text("Clear filters", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
                     }
                 }
             }
@@ -266,6 +405,15 @@ fun TransactionsScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = OnSurfaceVariant
                                 )
+                                if (!expense.note.isNullOrBlank()) {
+                                    Text(
+                                        text = expense.note,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = OutlineMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                         Spacer(Modifier.width(4.dp))

@@ -14,9 +14,18 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+enum class ExpenseSortOrder(val shortLabel: String, val fullLabel: String) {
+    NEWEST("Newest", "Newest first"),
+    HIGHEST("Highest", "Highest first"),
+    LOWEST("Lowest", "Lowest first")
+}
+
 data class TransactionsUiState(
     val selectedCategory: ExpenseCategory? = null,
+    val searchQuery: String = "",
+    val sortOrder: ExpenseSortOrder = ExpenseSortOrder.NEWEST,
     val expenses: List<Expense> = emptyList(),
+    val filteredTotalCents: Long = 0L,
     val currency: CurrencyOption = CurrencyOption.USD
 )
 
@@ -25,20 +34,43 @@ class TransactionsViewModel(
 ) : ViewModel() {
 
     private val selectedCategory = MutableStateFlow<ExpenseCategory?>(null)
+    private val searchQuery = MutableStateFlow("")
+    private val sortOrder = MutableStateFlow(ExpenseSortOrder.NEWEST)
 
     val uiState: StateFlow<TransactionsUiState> = combine(
         repository.observeExpenses(),
         repository.observeBudget(),
-        selectedCategory
-    ) { expenses, budget, filterCategory ->
-        val filtered = if (filterCategory == null) {
-            expenses
-        } else {
-            expenses.filter { it.category == filterCategory }
+        selectedCategory,
+        searchQuery,
+        sortOrder
+    ) { expenses, budget, filterCategory, query, sort ->
+        val normalizedQuery = query.trim().lowercase()
+        val filtered = expenses.filter { item ->
+            val matchesCategory = filterCategory == null || item.category == filterCategory
+            if (!matchesCategory) return@filter false
+            if (normalizedQuery.isEmpty()) return@filter true
+            item.title.lowercase().contains(normalizedQuery) ||
+                    (item.note?.lowercase()?.contains(normalizedQuery) == true)
         }
+
+        val sorted = when (sort) {
+            ExpenseSortOrder.NEWEST -> filtered
+            ExpenseSortOrder.HIGHEST -> filtered.sortedWith(
+                compareByDescending<Expense> { it.amountCents }
+                    .thenByDescending { it.dateMillis }
+            )
+            ExpenseSortOrder.LOWEST -> filtered.sortedWith(
+                compareBy<Expense> { it.amountCents }
+                    .thenByDescending { it.dateMillis }
+            )
+        }
+
         TransactionsUiState(
             selectedCategory = filterCategory,
-            expenses = filtered,
+            searchQuery = query,
+            sortOrder = sort,
+            expenses = sorted,
+            filteredTotalCents = sorted.sumOf { it.amountCents },
             currency = budget.currency
         )
     }.stateIn(
@@ -49,6 +81,19 @@ class TransactionsViewModel(
 
     fun selectCategory(category: ExpenseCategory?) {
         selectedCategory.value = category
+    }
+
+    fun onSearchQueryChange(query: String) {
+        searchQuery.value = query
+    }
+
+    fun selectSortOrder(order: ExpenseSortOrder) {
+        sortOrder.value = order
+    }
+
+    fun clearFilters() {
+        selectedCategory.value = null
+        searchQuery.value = ""
     }
 
     fun deleteExpense(id: Long) {
