@@ -1,5 +1,7 @@
 package com.nadinee.christmasbudgettracker.presentation.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircleOutline
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,17 +32,22 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
@@ -61,15 +69,46 @@ import com.nadinee.christmasbudgettracker.ui.theme.OnSurfaceVariant
 import com.nadinee.christmasbudgettracker.ui.theme.SoftGray
 import com.nadinee.christmasbudgettracker.ui.theme.SurfaceLow
 import com.nadinee.christmasbudgettracker.ui.theme.SurfaceWhite
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun BudgetSettingsScreen(
     viewModel: BudgetSettingsViewModel,
+    snackbarHostState: SnackbarHostState,
     onSaved: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            val csvText = viewModel.buildCsvContent()
+            val savedOk = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(csvText.toByteArray(Charsets.UTF_8))
+                    } ?: error("Unable to open output stream")
+                }.isSuccess
+            }
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(
+                message = if (savedOk) {
+                    "Exported ${state.expenseCount} expenses to CSV"
+                } else {
+                    "Could not save CSV file"
+                },
+                duration = SnackbarDuration.Short
+            )
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -310,6 +349,67 @@ fun BudgetSettingsScreen(
             )
             Spacer(Modifier.width(8.dp))
             Text("Save Budget", style = MaterialTheme.typography.labelLarge)
+        }
+
+        // Data & Export Card
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+            border = BorderStroke(1.dp, SoftGray)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Export Data",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = OnSurfaceDark
+                    )
+                    Text(
+                        text = if (state.expenseCount > 0) {
+                            "Download your ${state.expenseCount} recorded purchases as a spreadsheet-ready CSV file."
+                        } else {
+                            "Add at least one expense to export your holiday list."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OnSurfaceVariant
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        exportCsvLauncher.launch("christmas-budget-2026.csv")
+                    },
+                    enabled = state.expenseCount > 0,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (state.expenseCount > 0) ForestGreen else SoftGray
+                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = ForestGreen
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Download,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Export Expenses (CSV)",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(16.dp))

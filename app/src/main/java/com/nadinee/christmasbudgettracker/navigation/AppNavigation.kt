@@ -138,6 +138,7 @@ fun AppNavigation(repository: BudgetRepository) {
                     )
                     BudgetSettingsScreen(
                         viewModel = vm,
+                        snackbarHostState = snackbarHostState,
                         onSaved = { navigateTopLevel("dashboard") }
                     )
                 }

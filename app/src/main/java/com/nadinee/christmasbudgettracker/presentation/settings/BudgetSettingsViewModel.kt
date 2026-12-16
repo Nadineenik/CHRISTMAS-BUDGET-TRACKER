@@ -4,12 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.nadinee.christmasbudgettracker.domain.model.CurrencyOption
+import com.nadinee.christmasbudgettracker.domain.model.Expense
 import com.nadinee.christmasbudgettracker.domain.repository.BudgetRepository
+import com.nadinee.christmasbudgettracker.presentation.components.CsvExporter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -20,6 +20,7 @@ data class BudgetSettingsUiState(
     val selectedCurrency: CurrencyOption = CurrencyOption.USD,
     val currentlySpentCents: Long = 0L,
     val previewRemainingCents: Long = 150_000L,
+    val expenseCount: Int = 0,
     val budgetError: String? = null
 )
 
@@ -30,23 +31,31 @@ class BudgetSettingsViewModel(
     private val _uiState = MutableStateFlow(BudgetSettingsUiState())
     val uiState: StateFlow<BudgetSettingsUiState> = _uiState.asStateFlow()
 
+    private var cachedExpenses: List<Expense> = emptyList()
+
     init {
         viewModelScope.launch {
-            val initialBudget = repository.observeBudget().first()
-            _uiState.update {
-                it.copy(
-                    budgetInput = String.format(Locale.US, "%.2f", initialBudget.totalAmountCents / 100.0),
-                    selectedCurrency = initialBudget.currency
-                )
+            repository.observeBudget().collect { budget ->
+                _uiState.update { current ->
+                    current.copy(
+                        budgetInput = String.format(Locale.US, "%.2f", budget.totalAmountCents / 100.0),
+                        selectedCurrency = budget.currency,
+                        previewRemainingCents = budget.totalAmountCents - current.currentlySpentCents
+                    )
+                }
             }
+        }
 
+        viewModelScope.launch {
             repository.observeExpenses().collect { expenses ->
+                cachedExpenses = expenses
                 val spent = expenses.sumOf { it.amountCents }
                 _uiState.update { current ->
-                    val draftCents = parseCents(current.budgetInput) ?: initialBudget.totalAmountCents
+                    val draftCents = parseCents(current.budgetInput) ?: 0L
                     current.copy(
                         currentlySpentCents = spent,
-                        previewRemainingCents = draftCents - spent
+                        previewRemainingCents = draftCents - spent,
+                        expenseCount = expenses.size
                     )
                 }
             }
@@ -71,6 +80,12 @@ class BudgetSettingsViewModel(
     fun onCurrencySelect(currency: CurrencyOption) {
         _uiState.update { it.copy(selectedCurrency = currency) }
     }
+
+    fun buildCsvContent(): String =
+        CsvExporter.buildExpensesCsv(
+            expenses = cachedExpenses,
+            currency = _uiState.value.selectedCurrency
+        )
 
     fun saveBudget(onSaved: () -> Unit) {
         val current = _uiState.value
