@@ -19,6 +19,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -33,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nadinee.christmasbudgettracker.presentation.components.CurrencyFormatter
@@ -235,6 +239,178 @@ fun AnalyticsScreen(
                                 color = if (state.isOverBudget) FestiveCrimson else ForestGreen
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // 1.5 Key Holiday Insights (Avg Purchase, Top Category, Daily Safe-to-Spend)
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                        border = BorderStroke(1.dp, SoftGray)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ReceiptLong,
+                                    contentDescription = null,
+                                    tint = ForestGreen,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Avg. Purchase",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = OnSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = CurrencyFormatter.formatCents(state.averageExpenseCents, state.currency),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = OnSurfaceDark,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val countText = if (state.expenseCount == 1) "1 purchase" else "${state.expenseCount} purchases"
+                            Text(
+                                text = if (state.expenseCount > 0) countText else "No purchases yet",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OnSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                        border = BorderStroke(1.dp, SoftGray)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = FestiveCrimson,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Top Category",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = OnSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = state.topCategory?.category?.displayName ?: "—",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = OnSurfaceDark,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = state.topCategory?.let { top ->
+                                    "${CurrencyFormatter.formatCompactCents(top.amountCents, state.currency)} · ${top.sharePercent}%"
+                                } ?: "No expenses yet",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OnSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (state.isOverBudget) WarmRedTint else SurfaceLow
+                    ),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (state.isOverBudget) FestiveCrimson.copy(alpha = 0.35f) else Champagne.copy(alpha = 0.7f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (state.isOverBudget) FestiveCrimson else ForestGreen,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.AcUnit,
+                                        contentDescription = null,
+                                        tint = Cream,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Daily Safe-to-Spend",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (state.isOverBudget) OnErrorContainer else OnSurfaceDark
+                                )
+                                val daysText = if (state.daysUntilChristmas == 1) {
+                                    "Christmas Day"
+                                } else {
+                                    "${state.daysUntilChristmas} days left until Dec 25"
+                                }
+                                Text(
+                                    text = if (state.isOverBudget) {
+                                        "Budget limit reached · $daysText"
+                                    } else {
+                                        "$daysText · stay on track"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (state.isOverBudget) OnErrorContainer else OnSurfaceVariant
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "${CurrencyFormatter.formatCents(state.dailySafeToSpendCents, state.currency)}/day",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = if (state.isOverBudget) FestiveCrimson else ForestGreen
+                        )
                     }
                 }
             }
