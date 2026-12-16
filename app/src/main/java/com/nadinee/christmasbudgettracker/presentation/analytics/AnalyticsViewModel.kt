@@ -6,19 +6,27 @@ import androidx.lifecycle.viewModelScope
 import com.nadinee.christmasbudgettracker.domain.model.CurrencyOption
 import com.nadinee.christmasbudgettracker.domain.model.ExpenseCategory
 import com.nadinee.christmasbudgettracker.domain.repository.BudgetRepository
+import com.nadinee.christmasbudgettracker.domain.util.BudgetCalculator
+import com.nadinee.christmasbudgettracker.presentation.components.CurrencyFormatter
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 
 data class CategoryBreakdownItem(
     val category: ExpenseCategory,
     val amountCents: Long,
-    val sharePercent: Int
+    val sharePercent: Int,
+    val itemCount: Int
+)
+
+data class DailySpendPoint(
+    val date: LocalDate,
+    val label: String,
+    val amountCents: Long,
+    val isPeak: Boolean
 )
 
 data class AnalyticsUiState(
@@ -34,7 +42,10 @@ data class AnalyticsUiState(
     val daysUntilChristmas: Int = 1,
     val dailySafeToSpendCents: Long = 0L,
     val categories: List<CategoryBreakdownItem> = emptyList(),
-    val maxCategoryCents: Long = 0L
+    val maxCategoryCents: Long = 0L,
+    val dailyTrend: List<DailySpendPoint> = emptyList(),
+    val maxDailyCents: Long = 0L,
+    val peakDay: DailySpendPoint? = null
 )
 
 class AnalyticsViewModel(
@@ -46,44 +57,48 @@ class AnalyticsViewModel(
         repository.observeExpenses()
     ) { budget, expenses ->
         val totalSpent = expenses.sumOf { it.amountCents }
-        val remaining = budget.totalAmountCents - totalSpent
-        val utilizedPct = if (budget.totalAmountCents > 0L) {
-            ((totalSpent.toDouble() / budget.totalAmountCents.toDouble()) * 100.0).roundToInt()
-        } else {
-            0
-        }
+        val remaining = BudgetCalculator.calculateRemainingCents(budget.totalAmountCents, totalSpent)
+        val utilizedPct = BudgetCalculator.calculateUtilizedPercent(budget.totalAmountCents, totalSpent)
 
         val grouped = expenses.groupBy { it.category }
         val breakdown = ExpenseCategory.entries.map { cat ->
-            val sum = grouped[cat]?.sumOf { it.amountCents } ?: 0L
+            val catExpenses = grouped[cat].orEmpty()
+            val sum = catExpenses.sumOf { it.amountCents }
             val share = if (totalSpent > 0L) {
                 ((sum.toDouble() / totalSpent.toDouble()) * 100.0).roundToInt()
             } else {
                 0
             }
-            CategoryBreakdownItem(category = cat, amountCents = sum, sharePercent = share)
+            CategoryBreakdownItem(
+                category = cat,
+                amountCents = sum,
+                sharePercent = share,
+                itemCount = catExpenses.size
+            )
         }.sortedByDescending { it.amountCents }
 
-        val averageCents = if (expenses.isNotEmpty()) {
-            (totalSpent.toDouble() / expenses.size.toDouble()).roundToLong()
-        } else {
-            0L
+        val dailyGroups = expenses
+            .groupBy { CurrencyFormatter.utcMillisToLocalDate(it.dateMillis) }
+            .entries
+            .sortedBy { it.key }
+            .takeLast(6)
+        val rawMaxDaily = dailyGroups.maxOfOrNull { entry -> entry.value.sumOf { it.amountCents } } ?: 0L
+        val dailyTrend = dailyGroups.map { (date, list) ->
+            val sum = list.sumOf { it.amountCents }
+            val millis = CurrencyFormatter.localDateToUtcMillis(date)
+            DailySpendPoint(
+                date = date,
+                label = CurrencyFormatter.formatShortDate(millis),
+                amountCents = sum,
+                isPeak = rawMaxDaily > 0L && sum == rawMaxDaily
+            )
         }
+        val peakDay = dailyTrend.firstOrNull { it.isPeak }
 
+        val averageCents = BudgetCalculator.calculateAverageExpenseCents(expenses)
         val topCat = breakdown.firstOrNull { it.amountCents > 0L }
-
-        val today = LocalDate.now()
-        val targetChristmas = if (today.monthValue == 12 && today.dayOfMonth > 25) {
-            LocalDate.of(today.year + 1, 12, 25)
-        } else {
-            LocalDate.of(today.year, 12, 25)
-        }
-        val daysLeft = (ChronoUnit.DAYS.between(today, targetChristmas).toInt() + 1).coerceAtLeast(1)
-        val dailySafeCents = if (remaining > 0L) {
-            remaining / daysLeft
-        } else {
-            0L
-        }
+        val daysLeft = BudgetCalculator.daysRemainingUntilChristmas(LocalDate.now())
+        val dailySafeCents = BudgetCalculator.calculateDailySafeToSpendCents(remaining, daysLeft)
 
         AnalyticsUiState(
             plannedBudgetCents = budget.totalAmountCents,
@@ -98,7 +113,10 @@ class AnalyticsViewModel(
             daysUntilChristmas = daysLeft,
             dailySafeToSpendCents = dailySafeCents,
             categories = breakdown,
-            maxCategoryCents = breakdown.maxOfOrNull { it.amountCents } ?: 0L
+            maxCategoryCents = breakdown.maxOfOrNull { it.amountCents } ?: 0L,
+            dailyTrend = dailyTrend,
+            maxDailyCents = rawMaxDaily,
+            peakDay = peakDay
         )
     }.stateIn(
         scope = viewModelScope,
