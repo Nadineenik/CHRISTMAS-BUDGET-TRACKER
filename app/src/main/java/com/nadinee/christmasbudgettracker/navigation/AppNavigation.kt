@@ -3,8 +3,12 @@ package com.nadinee.christmasbudgettracker.navigation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -26,13 +30,16 @@ import com.nadinee.christmasbudgettracker.presentation.settings.BudgetSettingsSc
 import com.nadinee.christmasbudgettracker.presentation.settings.BudgetSettingsViewModel
 import com.nadinee.christmasbudgettracker.presentation.transactions.TransactionsScreen
 import com.nadinee.christmasbudgettracker.presentation.transactions.TransactionsViewModel
+import com.nadinee.christmasbudgettracker.ui.theme.Champagne
 import com.nadinee.christmasbudgettracker.ui.theme.Cream
+import com.nadinee.christmasbudgettracker.ui.theme.ForestGreen
 
 @Composable
 fun AppNavigation(repository: BudgetRepository) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "dashboard"
+    val snackbarHostState = remember { SnackbarHostState() }
 
     val showBottomBar = currentRoute in setOf("dashboard", "transactions", "analytics", "settings")
 
@@ -60,6 +67,16 @@ fun AppNavigation(repository: BudgetRepository) {
 
     Scaffold(
         containerColor = Cream,
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = ForestGreen,
+                    contentColor = Cream,
+                    actionColor = Champagne
+                )
+            }
+        },
         bottomBar = {
             if (showBottomBar) {
                 ChristmasBottomNavBar(
@@ -94,6 +111,7 @@ fun AppNavigation(repository: BudgetRepository) {
                     )
                     TransactionsScreen(
                         viewModel = vm,
+                        snackbarHostState = snackbarHostState,
                         onAddExpense = { navController.navigate("add_expense/-1") },
                         onEditExpense = { id -> navController.navigate("add_expense/$id") }
                     )

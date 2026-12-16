@@ -102,6 +102,12 @@ class TransactionsViewModel(
         }
     }
 
+    fun restoreExpense(expense: Expense) {
+        viewModelScope.launch {
+            repository.insertExpense(expense)
+        }
+    }
+
     companion object {
         fun factory(repository: BudgetRepository): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
