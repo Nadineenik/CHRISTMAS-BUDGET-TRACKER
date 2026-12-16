@@ -1,6 +1,7 @@
 package com.nadinee.christmasbudgettracker.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
@@ -86,7 +87,11 @@ fun AppNavigation(repository: BudgetRepository) {
             }
         }
     ) { innerPadding ->
-        Box(modifier = Modifier.padding(innerPadding)) {
+        Box(
+            modifier = Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+        ) {
             NavHost(
                 navController = navController,
                 startDestination = "dashboard"

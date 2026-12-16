@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -45,15 +47,23 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,7 +83,7 @@ import com.nadinee.christmasbudgettracker.ui.theme.OutlineMuted
 import com.nadinee.christmasbudgettracker.ui.theme.SoftGray
 import com.nadinee.christmasbudgettracker.ui.theme.SurfaceLow
 import com.nadinee.christmasbudgettracker.ui.theme.SurfaceWhite
-import com.nadinee.christmasbudgettracker.ui.theme.WarmRed
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -84,6 +94,20 @@ fun AddEditExpenseScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showDatePicker by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val amountFocusRequester = remember { FocusRequester() }
+    val titleFocusRequester = remember { FocusRequester() }
+    val noteFocusRequester = remember { FocusRequester() }
+    val isEditing = state.expenseId != null && state.expenseId!! > 0L
+
+    LaunchedEffect(isEditing) {
+        if (!isEditing) {
+            delay(150)
+            amountFocusRequester.requestFocus()
+            keyboardController?.show()
+        }
+    }
 
     if (showDatePicker) {
         val pickerState = rememberDatePickerState(initialSelectedDateMillis = state.dateMillis)
@@ -138,7 +162,11 @@ fun AddEditExpenseScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
-                        onClick = onBack,
+                        onClick = {
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                            onBack()
+                        },
                         shape = CircleShape,
                         color = ForestGreen,
                         border = BorderStroke(1.dp, Champagne.copy(alpha = 0.5f)),
@@ -181,6 +209,7 @@ fun AddEditExpenseScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
@@ -216,7 +245,13 @@ fun AddEditExpenseScreen(
                             color = ForestGreen,
                             fontSize = 26.sp
                         ),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Next
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onNext = { titleFocusRequester.requestFocus() }
+                        ),
                         isError = state.amountError != null,
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -226,7 +261,10 @@ fun AddEditExpenseScreen(
                             unfocusedBorderColor = SoftGray,
                             errorBorderColor = FestiveCrimson
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(amountFocusRequester)
+                            .onFocusChanged { if (it.isFocused) keyboardController?.show() }
                     )
                     Text(
                         text = state.amountError ?: "Enter a positive purchase amount",
@@ -248,6 +286,13 @@ fun AddEditExpenseScreen(
                     onValueChange = viewModel::onTitleChange,
                     singleLine = true,
                     placeholder = { Text("e.g., Cashmere Scarf for Mom", color = OutlineMuted) },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Next
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { noteFocusRequester.requestFocus() }
+                    ),
                     isError = state.titleError != null,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -256,7 +301,10 @@ fun AddEditExpenseScreen(
                         focusedBorderColor = ForestGreen,
                         unfocusedBorderColor = SoftGray
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(titleFocusRequester)
+                        .onFocusChanged { if (it.isFocused) keyboardController?.show() }
                 )
                 state.titleError?.let { err ->
                     Text(text = err, style = MaterialTheme.typography.bodySmall, color = FestiveCrimson)
@@ -316,7 +364,11 @@ fun AddEditExpenseScreen(
                     color = OnSurfaceDark
                 )
                 OutlinedButton(
-                    onClick = { showDatePicker = true },
+                    onClick = {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        showDatePicker = true
+                    },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, SoftGray),
@@ -363,6 +415,9 @@ fun AddEditExpenseScreen(
                             color = OutlineMuted
                         )
                     },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences
+                    ),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = SurfaceWhite,
@@ -370,14 +425,21 @@ fun AddEditExpenseScreen(
                         focusedBorderColor = ForestGreen,
                         unfocusedBorderColor = SoftGray
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(noteFocusRequester)
+                        .onFocusChanged { if (it.isFocused) keyboardController?.show() }
                 )
             }
 
             Spacer(Modifier.height(4.dp))
 
             Button(
-                onClick = { viewModel.saveExpense(onSaved) },
+                onClick = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                    viewModel.saveExpense(onSaved)
+                },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
