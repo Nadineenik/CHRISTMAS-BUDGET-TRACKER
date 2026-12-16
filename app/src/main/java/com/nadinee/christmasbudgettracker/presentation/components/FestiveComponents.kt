@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BakeryDining
 import androidx.compose.material.icons.outlined.CardGiftcard
+import androidx.compose.material.icons.outlined.DonutLarge
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Park
 import androidx.compose.material.icons.outlined.ReceiptLong
@@ -272,13 +273,14 @@ fun ChristmasBottomNavBar(
         modifier = Modifier.border(width = 1.dp, color = SoftGray)
     ) {
         val items = listOf(
-            Triple("dashboard", "Dashboard", Pair(Icons.Filled.Home, Icons.Outlined.Home)),
+            Triple("dashboard", "Home", Pair(Icons.Filled.Home, Icons.Outlined.Home)),
             Triple("transactions", "Transactions", Pair(Icons.Filled.ReceiptLong, Icons.Outlined.ReceiptLong)),
+            Triple("analytics", "Analytics", Pair(Icons.Outlined.DonutLarge, Icons.Outlined.DonutLarge)),
             Triple("settings", "Settings", Pair(Icons.Filled.Settings, Icons.Outlined.Settings))
         )
 
         items.forEach { (route, label, icons) ->
-            val selected = currentRoute == route || (route == "dashboard" && currentRoute == "analytics")
+            val selected = currentRoute == route
             NavigationBarItem(
                 selected = selected,
                 onClick = { onNavigate(route) },
@@ -291,7 +293,8 @@ fun ChristmasBottomNavBar(
                 label = {
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelSmall
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -33,7 +34,29 @@ fun AppNavigation(repository: BudgetRepository) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "dashboard"
 
-    val showBottomBar = currentRoute in setOf("dashboard", "transactions", "settings", "analytics")
+    val showBottomBar = currentRoute in setOf("dashboard", "transactions", "analytics", "settings")
+
+    fun navigateTopLevel(target: String) {
+        if (target == "dashboard") {
+            val popped = navController.popBackStack("dashboard", inclusive = false)
+            if (!popped) {
+                navController.navigate("dashboard") {
+                    popUpTo(navController.graph.findStartDestination().id) {
+                        inclusive = true
+                    }
+                    launchSingleTop = true
+                }
+            }
+        } else {
+            navController.navigate(target) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
 
     Scaffold(
         containerColor = Cream,
@@ -41,13 +64,7 @@ fun AppNavigation(repository: BudgetRepository) {
             if (showBottomBar) {
                 ChristmasBottomNavBar(
                     currentRoute = currentRoute,
-                    onNavigate = { target ->
-                        navController.navigate(target) {
-                            popUpTo("dashboard") { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    }
+                    onNavigate = { target -> navigateTopLevel(target) }
                 )
             }
         }
@@ -64,9 +81,9 @@ fun AppNavigation(repository: BudgetRepository) {
                     DashboardScreen(
                         viewModel = vm,
                         onAddExpense = { navController.navigate("add_expense/-1") },
-                        onEditBudget = { navController.navigate("settings") },
-                        onOpenTransactions = { navController.navigate("transactions") },
-                        onOpenAnalytics = { navController.navigate("analytics") },
+                        onEditBudget = { navigateTopLevel("settings") },
+                        onOpenTransactions = { navigateTopLevel("transactions") },
+                        onOpenAnalytics = { navigateTopLevel("analytics") },
                         onEditExpense = { id -> navController.navigate("add_expense/$id") }
                     )
                 }
@@ -88,7 +105,7 @@ fun AppNavigation(repository: BudgetRepository) {
                     )
                     AnalyticsScreen(
                         viewModel = vm,
-                        onBack = { navController.popBackStack() }
+                        onBack = { navigateTopLevel("dashboard") }
                     )
                 }
 
@@ -98,11 +115,7 @@ fun AppNavigation(repository: BudgetRepository) {
                     )
                     BudgetSettingsScreen(
                         viewModel = vm,
-                        onSaved = {
-                            navController.navigate("dashboard") {
-                                popUpTo("dashboard") { inclusive = true }
-                            }
-                        }
+                        onSaved = { navigateTopLevel("dashboard") }
                     )
                 }
 
