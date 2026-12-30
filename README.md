@@ -58,11 +58,11 @@ Created as part of the **Christmas Coding Challenge (Days 14–16)**.
 
 ## 📸 Screenshots
 
-> Replace the placeholders below with screenshots from your emulator or device.
+![Christmas Budget Preview](docs/screenshots/christmas-budget-preview.png)
 
-| Dashboard | Transactions | Analytics | Settings |
-| :---: | :---: | :---: | :---: |
-| *Add screenshot* | *Add screenshot* | *Add screenshot* | *Add screenshot* |
+| Dashboard | Transactions | Analytics |                             Settings                              |
+| :---: | :---: | :---: |:-----------------------------------------------------------------:|
+| <img src="docs/screenshots/dashboard.png" width="200" alt="Dashboard" /> | <img src="docs/screenshots/transactions.png" width="200" alt="Transactions" /> | <img src="docs/screenshots/analytics.png" width="200" alt="Analytics" /> | <img src="docs/screenshots/settings.png" width="200" alt="Settings" /> |
 
 ---
 
